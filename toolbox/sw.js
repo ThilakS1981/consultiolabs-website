@@ -1,7 +1,7 @@
 // Offline-Funktion der Toolbox.
 // Bei jeder inhaltlichen Änderung der Toolbox die Versionsnummer erhöhen,
 // damit Nutzer die neue Fassung bekommen.
-const CACHE = 'toolbox-v2';
+const CACHE = 'toolbox-v3';
 const FILES = [
   './',
   './index.html',
