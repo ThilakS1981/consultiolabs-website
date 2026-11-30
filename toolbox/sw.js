@@ -1,7 +1,7 @@
 // Offline-Funktion der Toolbox.
 // Bei jeder inhaltlichen Änderung der Toolbox die Versionsnummer erhöhen,
 // damit Nutzer die neue Fassung bekommen.
-const CACHE = 'toolbox-v3';
+const CACHE = 'toolbox-v4';
 const FILES = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const FILES = [
   './icons/apple-touch-icon.png',
   '../assets/fonts/Inter-Regular.woff',
   '../assets/fonts/Inter-Medium.woff',
-  '../assets/fonts/Inter-SemiBold.woff'
+  '../assets/fonts/Inter-SemiBold.woff',
+  '../assets/fonts/SpaceGrotesk.woff'
 ];
 
 self.addEventListener('install', e => {
