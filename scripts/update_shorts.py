@@ -8,6 +8,7 @@ die Karten verlinken nur auf YouTube. Dadurch bleibt die Seite ohne Cookies.
 Nur Python-Standardbibliothek. Zum lokalen Testen: FEED_FILE=feed.xml OFFLINE=1.
 """
 import html
+import json
 import os
 import pathlib
 import re
@@ -63,6 +64,31 @@ def feed_entries():
         if vid:
             out.append({"id": vid, "title": title, "published": published})
     out.sort(key=lambda x: x["published"], reverse=True)
+    return out
+
+
+def shorts_from_page():
+    """Ersatzweg, wenn der Feed (noch) leer ist: Shorts-Seite des Kanals auslesen, Titel per oEmbed."""
+    if OFFLINE:
+        return []
+    page = get(f"{CHANNEL_URL}/shorts").decode("utf-8", "replace")
+    ids = []
+    for m in re.finditer(r'"(?:videoId|reelWatchEndpoint":\{"videoId)":"([\w-]{11})"', page):
+        if m.group(1) not in ids:
+            ids.append(m.group(1))
+    for m in re.finditer(r'/shorts/([\w-]{11})', page):
+        if m.group(1) not in ids:
+            ids.append(m.group(1))
+    out = []
+    for vid in ids[:MAX_SHORTS]:
+        title = ""
+        try:
+            info = json.loads(get(f"https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/shorts/{vid}"))
+            title = info.get("title", "")
+        except Exception as err:
+            print(f"  oEmbed für {vid} fehlgeschlagen: {err}")
+            continue  # ohne oEmbed-Antwort ist das Video vermutlich nicht öffentlich
+        out.append({"id": vid, "title": title, "published": ""})
     return out
 
 
@@ -148,6 +174,9 @@ def main():
         print(f"  {e['published'][:10]}  {e['id']}  {e['title']}")
     shorts = [e for e in entries if is_short(e["id"])][:MAX_SHORTS]
     print(f"Davon Shorts: {len(shorts)}")
+    if not shorts:
+        shorts = shorts_from_page()
+        print(f"Von der Shorts-Seite gelesen: {len(shorts)}", [s["title"] for s in shorts])
     if not shorts:
         print("Noch keine Shorts im Feed, Startseite bleibt unverändert.")
         return
