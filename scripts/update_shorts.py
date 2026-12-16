@@ -160,7 +160,8 @@ def render(shorts):
         if (THUMBS / f"{s['id']}.jpg").exists():
             img = (f'<img src="assets/shorts/{s["id"]}.jpg" alt="" loading="lazy" '
                    'style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">')
-        cards.append(CARD.format(id=html.escape(s["id"]), img=img, play=PLAY, title=html.escape(s["title"])))
+        title = re.sub(r"\s*#[\w-]+", "", s["title"]).strip() or s["title"]  # Hashtags wie #shorts weglassen
+        cards.append(CARD.format(id=html.escape(s["id"]), img=img, play=PLAY, title=html.escape(title)))
     if len(shorts) < MAX_SHORTS:
         cards.append(MORE)
     return ('<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 42%), 1fr)); gap: 24px">\n'
