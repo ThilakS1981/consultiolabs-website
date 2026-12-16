@@ -1,0 +1,53 @@
+name: Neueste Shorts aktualisieren
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # täglich ca. 06:17 Uhr (Berlin, Winterzeit)
+  workflow_dispatch:         # manuell über „Run workflow“
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/shorts.yml"
+      - "scripts/update_shorts.py"
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: shorts
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Shorts von YouTube holen
+        run: python3 scripts/update_shorts.py
+
+      - name: Änderungen speichern
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/shorts
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Keine neuen Shorts."
+          else
+            git commit -m "Neueste Shorts aktualisiert"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Website neu veröffentlichen
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages-Build wird ohnehin durch den Push ausgelöst."
