@@ -51,7 +51,9 @@ def feed_entries():
     if os.environ.get("FEED_FILE"):
         data = pathlib.Path(os.environ["FEED_FILE"]).read_bytes()
     else:
-        data = get(f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id()}")
+        cid = channel_id()
+        print("Kanal-ID:", cid)
+        data = get(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}")
     root = ET.fromstring(data)
     out = []
     for e in root.findall("a:entry", NS):
@@ -78,7 +80,11 @@ def is_short(vid):
         with opener.open(urllib.request.Request(f"https://www.youtube.com/shorts/{vid}", headers=UA, method="HEAD"), timeout=15) as r:
             return r.status == 200
     except urllib.error.HTTPError as err:
-        return not (300 <= err.code < 400)  # Weiterleitung = kein Short; andere Fehler: im Zweifel aufnehmen
+        loc = err.headers.get("Location", "") if err.headers else ""
+        print(f"  /shorts/{vid}: HTTP {err.code} -> {loc[:80]}")
+        if 300 <= err.code < 400:
+            return "/watch" not in loc  # nur eine Weiterleitung auf /watch bedeutet: normales Video
+        return True  # andere Fehler: im Zweifel aufnehmen
     except Exception:
         return True
 
@@ -137,7 +143,11 @@ def render(shorts):
 
 def main():
     entries = feed_entries()
+    print(f"Videos im Feed: {len(entries)}")
+    for e in entries[:10]:
+        print(f"  {e['published'][:10]}  {e['id']}  {e['title']}")
     shorts = [e for e in entries if is_short(e["id"])][:MAX_SHORTS]
+    print(f"Davon Shorts: {len(shorts)}")
     if not shorts:
         print("Noch keine Shorts im Feed, Startseite bleibt unverändert.")
         return
