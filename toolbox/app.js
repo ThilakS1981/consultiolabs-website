@@ -7,14 +7,16 @@ const copy=async(txt)=>{try{await navigator.clipboard.writeText(txt);toast('Kopi
 
 /* Tabs */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TABS=['kosten','check','tipp','prompts','pro','leitfaden','puffer','matrix','stakeholder'];
+/* Pro-Bereich vorerst ausgeblendet. Zum Reaktivieren auf true setzen (und Pro-Reiter in index.html wieder einfügen). */
+const PRO_AKTIV=false;
+const TABS=['kosten','check','tipp','prompts'].concat(PRO_AKTIV?['pro','leitfaden','puffer','matrix','stakeholder']:[]);
 const NAVOF={leitfaden:'pro',puffer:'pro',matrix:'pro',stakeholder:'pro'};
 const show=()=>{const h=location.hash.slice(1);const t=TABS.includes(h)?h:'kosten';
  TABS.forEach(x=>$('t-'+x).classList.toggle('on',x===t));
  document.querySelectorAll('nav.tabs a').forEach(a=>a.dataset.t===(NAVOF[t]||t)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  if(h&&TABS.includes(h))window.scrollTo(0,0)};
 addEventListener('hashchange',show);show();
-let pro=store.get('pro',false);
+let pro=PRO_AKTIV&&store.get('pro',false);
 const LOCK='<div class="lock"><b>Dieses Werkzeug gehört zu Pro.</b><span class="note">Einführungspreis: einmal 12 € – inklusive aller künftigen Updates.</span><a href="#pro">Pro freischalten →</a></div>';
 
 /* 1 Kosten */
@@ -82,7 +84,7 @@ const dayIdx=Math.floor(Date.now()/864e5);let off=0;
 const pool=()=>TIPS.concat(pro?PRO_TIPS:[]).filter(t=>theme==='Alle'||t[0]===theme);
 const renderTip=()=>{const p=pool();const t=p[(dayIdx+off)%p.length];$('p-tag').textContent=t[0];$('p-title').textContent=t[1];$('p-text').textContent=t[2];
  const extra=PRO_TIPS.filter(t=>theme==='Alle'||t[0]===theme).length;
- $('p-count').textContent=`${p.length} Tipps in diesem Thema · jeden Tag ein neuer`+(pro?'':` · ${extra} weitere mit Pro`);
+ $('p-count').textContent=`${p.length} Tipps in diesem Thema · jeden Tag ein neuer`+(pro||!PRO_AKTIV?'':` · ${extra} weitere mit Pro`);
  document.querySelectorAll('#p-chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===theme))};
 $('p-chips').innerHTML=THEMES.map(t=>`<button type="button" data-th="${t}">${t}</button>`).join('');
 $('p-chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;theme=b.dataset.th;off=0;store.set('theme',theme);renderTip()});
@@ -111,6 +113,7 @@ const PROMPTS=[
 {pro:1,n:'Change Request bewerten',f:[['Änderungswunsch','zusätzliche Berichtsfunktion'],['Projektphase','Umsetzung']],
  t:v=>`Bewerte den Änderungswunsch "${v[0]}" in der Projektphase ${v[1]}.\nStruktur: Nutzen, Auswirkung auf Zeit, Kosten, Qualität und Risiken, betroffene Rollen, Empfehlung (annehmen / später / ablehnen) mit Begründung.\nFormuliere zum Schluss eine kurze Entscheidungsvorlage.\n\nDetails:\n[Details einfügen]`}];
 const q=store.get('q',{i:0,v:{}});
+if(!PRO_AKTIV)PROMPTS.splice(0,PROMPTS.length,...PROMPTS.filter(p=>!p.pro));
 const fields=()=>{const p=PROMPTS[+$('q-sel').value];const saved=q.v[$('q-sel').value]||[];
  if(p.pro&&!pro){$('q-fields').innerHTML=LOCK;$('q-out').hidden=true;$('q-copy').disabled=true;return}
  $('q-out').hidden=false;$('q-copy').disabled=false;
@@ -281,6 +284,7 @@ quadTool($('s-body'),{key:'sh',label:'Rolle (keine Namen)',ph:'z. B. Key User, B
  sample:[{t:'Auftraggeber:in',a:true,b:true},{t:'Geschäftsführung',a:true,b:false},{t:'Key User',a:false,b:true},{t:'Nachbarabteilung',a:false,b:false}]});
 
 /* Pro: Freischaltung (Demo-Prüfung im Browser) */
+if(PRO_AKTIV){
 const sig=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))%1679616;return h.toString(36).toUpperCase().padStart(4,'0')};
 const valid=code=>{const m=/^CL-([A-Z0-9]{4})-([A-Z0-9]{4})$/.exec(code.trim().toUpperCase());return !!m&&m[2]===sig('neo'+m[1])};
 const applyPro=()=>{$('pro-buy').hidden=pro;$('pro-done').hidden=!pro;
@@ -293,6 +297,7 @@ $('pro-code').addEventListener('keydown',e=>{if(e.key==='Enter')$('pro-unlock').
 $('pro-kaufen').addEventListener('click',()=>{$('pro-kaufmsg').textContent='Der Verkauf startet in Kürze. Folge Neo auf YouTube oder LinkedIn, dann erfährst du als Erste:r davon.'});
 $('pro-lock').addEventListener('click',()=>{pro=false;store.set('pro',false);applyPro()});
 applyPro();
+}else{fillSel()}
 /* Offline-Funktion */
 if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 }
