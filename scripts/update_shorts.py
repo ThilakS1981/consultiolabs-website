@@ -175,7 +175,7 @@ def render(shorts):
         cards.append(CARD.format(id=html.escape(s["id"]), img=img, play=PLAY, title=html.escape(title)))
     if len(shorts) < MAX_SHORTS:
         cards.append(MORE)
-    return ('<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 42%), 1fr)); gap: 24px">\n'
+    return ('<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 42%), 1fr)); gap: 24px">\n'
             + "\n".join(cards) + "\n</div>")
 
 
