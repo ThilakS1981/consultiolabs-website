@@ -30,10 +30,21 @@ NS = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/sche
 OFFLINE = os.environ.get("OFFLINE") == "1"
 
 
-def get(url, timeout=20):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def get(url, timeout=20, tries=4):
+    """Abruf mit Wiederholung: YouTube antwortet gelegentlich mit 429/5xx."""
+    import time
+    for n in range(tries):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as err:
+            code = getattr(err, "code", None)
+            if n == tries - 1 or (code is not None and code < 500 and code != 429):
+                raise
+            wait = 5 * (n + 1) ** 2
+            print(f"  {url[:60]}… {err} – neuer Versuch in {wait} s")
+            time.sleep(wait)
 
 
 def channel_id():
@@ -169,15 +180,21 @@ def render(shorts):
 
 
 def main():
-    entries = feed_entries()
-    print(f"Videos im Feed: {len(entries)}")
-    for e in entries[:10]:
-        print(f"  {e['published'][:10]}  {e['id']}  {e['title']}")
-    shorts = [e for e in entries if is_short(e["id"])][:MAX_SHORTS]
-    print(f"Davon Shorts: {len(shorts)}")
-    if not shorts:
+    shorts = []
+    try:  # Hauptquelle: Shorts-Seite des Kanals (neueste zuerst)
         shorts = shorts_from_page()
         print(f"Von der Shorts-Seite gelesen: {len(shorts)}", [s["title"] for s in shorts])
+    except Exception as err:
+        print(f"::warning::Shorts-Seite nicht lesbar: {err}")
+    if not shorts:  # Ersatz: RSS-Feed
+        try:
+            entries = feed_entries()
+            print(f"Videos im Feed: {len(entries)}")
+            shorts = [e for e in entries if is_short(e["id"])][:MAX_SHORTS]
+            print(f"Davon Shorts: {len(shorts)}")
+        except Exception as err:
+            print(f"::warning::YouTube war nicht erreichbar ({err}). Startseite bleibt unverändert, nächster Versuch beim nächsten Lauf.")
+            return
     if not shorts:
         print("Noch keine Shorts im Feed, Startseite bleibt unverändert.")
         return
